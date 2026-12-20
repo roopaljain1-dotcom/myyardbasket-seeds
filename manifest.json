@@ -1,0 +1,30 @@
+{
+  "name": "MyYardBasket - Backyard Barter Economy",
+  "short_name": "MyYardBasket",
+  "description": "Hyper-local, closed-loop barter economy for backyard produce and plant cuttings using a virtual token system.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#08100c",
+  "theme_color": "#08100c",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "logo-basket.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "seeds-barter-app",
+  "version": "1.1.0",
+  "description": "MyYardBasket MVP – Hyper-local backyard barter economy PWA (Seeds token)",
+  "scripts": {
+    "staging": "python -m http.server 3000 & start http://localhost:3000/index.staging.html",
+    "prod-preview": "python -m http.server 8080 & start http://localhost:8080/index.html",
+    "build:public": "node scripts/build-public.js",
+    "deploy": "node scripts/build-public.js && npx --yes firebase-tools deploy --only hosting --project seeds-65caf",
+    "test": "node tests.js && node tests_e2e_claim_meetup_rating.js && node ai-draft-agent/eval_guardrails_test.js"
+  },
+  "keywords": ["barter", "seeds", "pwa", "firebase"],
+  "author": "Roopal Jain",
+  "license": "MIT"
+}

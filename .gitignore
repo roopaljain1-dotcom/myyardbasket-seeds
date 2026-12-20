@@ -1,0 +1,26 @@
+# Strict deny-all default: protects personal files in this folder from ever being committed.
+*
+
+# Explicitly whitelisted public web app & deploy files
+!.gitignore
+!CNAME
+!.nojekyll
+!index.html
+!trip.html
+!style.css
+!app.js
+!firebase-config.js
+!manifest.json
+!service-worker.js
+!logo-basket.png
+!icon-192.png
+!icon-512.png
+!package.json
+!README.md
+
+# Build script & GitHub Pages workflow
+!scripts/
+!scripts/build-public.js
+!.github/
+!.github/workflows/
+!.github/workflows/deploy-pages.yml

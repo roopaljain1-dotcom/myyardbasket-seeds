@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Live Trip Tracking - MyYardBasket</title>
+  <meta name="theme-color" content="#08100c">
+  <link rel="icon" type="image/png" href="logo-basket.png">
+  <link rel="apple-touch-icon" href="logo-basket.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Leaflet CSS & JS for Mapping -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-main: #08100c;
+      --bg-panel: #101914;
+      --border-color: rgba(167, 243, 208, 0.12);
+      --accent-green: #4ade80;
+      --accent-teal: #2a9d8f;
+      --text-main: #f1f5f2;
+      --text-muted: #94a69b;
+      --font-display: 'Outfit', system-ui, sans-serif;
+      --font-body: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg-main);
+      color: var(--text-main);
+      font-family: var(--font-body);
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+      height: 100dvh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .trip-header {
+      padding: 1rem 1.25rem;
+      background: rgba(16, 25, 20, 0.88);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      border-bottom: 1px solid var(--border-color);
+      z-index: 10;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.03), 0 8px 24px rgba(3, 10, 6, 0.4);
+    }
+
+    .trip-brand-row {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .trip-brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: linear-gradient(145deg, rgba(74, 222, 128, 0.2), rgba(42, 157, 143, 0.14));
+      border: 1px solid rgba(74, 222, 128, 0.28);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-green);
+      flex-shrink: 0;
+    }
+
+    .trip-brand-mark svg {
+      width: 19px;
+      height: 19px;
+    }
+
+    .trip-title {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
+    }
+
+    .trip-subtitle {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .trip-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.35rem 0.85rem;
+      border-radius: 9999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status-active {
+      background: rgba(74, 222, 128, 0.12);
+      color: var(--accent-green);
+      border: 1px solid rgba(74, 222, 128, 0.3);
+    }
+
+    .status-completed {
+      background: rgba(148, 166, 155, 0.12);
+      color: var(--text-muted);
+      border: 1px solid rgba(148, 166, 155, 0.28);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      display: inline-block;
+      animation: tripPulse 2s ease-in-out infinite;
+    }
+
+    @keyframes tripPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.6); }
+      50% { box-shadow: 0 0 0 6px rgba(74, 222, 128, 0); }
+    }
+
+    #map {
+      flex: 1;
+      width: 100%;
+      background: #0c1410;
+    }
+
+    .loading-overlay {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 65% 50% at 50% 45%, rgba(42, 157, 143, 0.12), transparent 65%),
+        var(--bg-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      flex-direction: column;
+      gap: 0.9rem;
+      color: var(--text-muted);
+      font-size: 0.92rem;
+    }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid rgba(74, 222, 128, 0.18);
+      border-top-color: var(--accent-green);
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .trip-footer {
+      padding: 0.85rem 1.25rem;
+      background: rgba(16, 25, 20, 0.92);
+      border-top: 1px solid var(--border-color);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+      z-index: 10;
+      position: relative;
+    }
+
+    .trip-back-link {
+      color: var(--accent-green);
+      text-decoration: none;
+      font-weight: 600;
+      padding: 0.3rem 0.7rem;
+      border-radius: 9999px;
+      border: 1px solid rgba(74, 222, 128, 0.28);
+      background: rgba(74, 222, 128, 0.08);
+      transition: background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .trip-back-link:hover {
+      background: rgba(74, 222, 128, 0.16);
+      border-color: rgba(74, 222, 128, 0.5);
+    }
+
+    .trip-back-link:focus-visible {
+      outline: 2px solid var(--accent-green);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .status-dot, .spinner {
+        animation: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="loading" class="loading-overlay">
+    <div class="spinner"></div>
+    <div>Finding trip...</div>
+  </div>
+
+  <header class="trip-header">
+    <div class="trip-brand-row">
+      <span class="trip-brand-mark" aria-hidden="true">
+        <img src="logo-basket.png" alt="MyYardBasket" style="width:100%;height:100%;object-fit:cover;border-radius:9px;">
+      </span>
+      <div>
+        <div class="trip-title">Live Trip Tracking</div>
+        <div class="trip-subtitle">MyYardBasket Community Safety</div>
+      </div>
+    </div>
+    <div id="trip-status-badge" class="trip-status status-active">
+      <span class="status-dot" aria-hidden="true"></span> <span id="trip-status-text">Connecting...</span>
+    </div>
+  </header>
+
+  <div id="map"></div>
+  
+  <footer class="trip-footer">
+    <span>Powered by MyYardBasket Community Safety</span>
+    <a href="index.html" class="trip-back-link">Back to MyYardBasket</a>
+  </footer>
+
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js?v=2"></script>
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const tripId = urlParams.get('id');
+    
+    if (!tripId) {
+      document.getElementById('loading').innerHTML = 'Invalid Trip Link';
+    } else {
+      initMap();
+    }
+    
+    let map;
+    let buyerMarker;
+    let destMarker;
+    let isMapInitialized = false;
+
+    function initMap() {
+      // Setup Leaflet map
+      map = L.map('map').setView([37.33, -121.9], 13);
+      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+        subdomains: 'abcd',
+        maxZoom: 20
+      }).addTo(map);
+
+      // Custom icons
+      const buyerIcon = L.divIcon({
+        html: '<div style="width:16px;height:16px;background:#2dd4a8;border-radius:50%;border:3px solid #fff;box-shadow:0 0 10px rgba(45,212,168,0.8);"></div>',
+        className: '',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11]
+      });
+      
+      const destIcon = L.divIcon({
+        html: '<div style="font-size:24px; text-shadow: 0 2px 4px rgba(0,0,0,0.5);">🏠</div>',
+        className: '',
+        iconSize: [24, 24],
+        iconAnchor: [12, 24]
+      });
+
+      buyerMarker = L.marker([0,0], {icon: buyerIcon}).addTo(map);
+      destMarker = L.marker([0,0], {icon: destIcon}).addTo(map);
+      
+      pollTripData();
+      setInterval(pollTripData, 3000); // Poll every 3 seconds for smooth-ish updates
+    }
+    
+    async function pollTripData() {
+      let trip = null;
+      // 1. Try Firestore first so shared safety links work across devices!
+      try {
+        if (typeof db !== 'undefined' && db) {
+          const doc = await db.collection('live_trips').doc(tripId).get();
+          if (doc && doc.exists) {
+            trip = doc.data();
+          }
+        }
+      } catch (err) {
+        console.warn('[Trip] Firestore read fallback to localStorage:', err.message);
+      }
+
+      // 2. Fallback to same-device localStorage
+      if (!trip) {
+        const tripsStr = localStorage.getItem('live_trips');
+        if (tripsStr) {
+          const trips = JSON.parse(tripsStr);
+          trip = trips.find(t => t.tripId === tripId) || null;
+        }
+      }
+
+      if (!trip) {
+        document.getElementById('loading').innerHTML = 'Trip not found or expired.';
+        return;
+      }
+      
+      document.getElementById('loading').style.display = 'none';
+      
+      // Update Markers
+      const newBuyerPos = [trip.currentLat, trip.currentLng];
+      buyerMarker.setLatLng(newBuyerPos);
+      
+      if (!isMapInitialized) {
+        destMarker.setLatLng([trip.destinationLat, trip.destinationLng]);
+        const bounds = L.latLngBounds([newBuyerPos, [trip.destinationLat, trip.destinationLng]]);
+        map.fitBounds(bounds, { padding: [50, 50] });
+        isMapInitialized = true;
+      }
+      
+      // Update Status
+      const statusBadge = document.getElementById('trip-status-badge');
+      const statusText = document.getElementById('trip-status-text');
+      
+      if (trip.status === 'Completed') {
+        statusBadge.className = 'trip-status status-completed';
+        statusText.innerText = 'Pickup Complete - Arrived Safely';
+        const dot = document.querySelector('.status-dot');
+        if (dot) dot.style.display = 'none';
+      } else {
+        statusBadge.className = 'trip-status status-active';
+        statusText.innerText = trip.geofence_entered_at ? 'Arrived near destination' : 'In Transit';
+      }
+    }
+  </script>
+</body>
+</html>

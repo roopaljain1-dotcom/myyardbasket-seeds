@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>MyYardBasket - Backyard Barter Economy</title>
+  <meta name="description"
+    content="A hyper-local, closed-loop PWA barter economy for backyard produce using virtual point system tokens.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#08100c">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('myb_theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', saved === 'light' ? 'light' : 'dark');
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="icon" type="image/png" href="logo-basket.png">
+  <link rel="apple-touch-icon" href="logo-basket.png">
+</head>
+
+<body>
+
+  <a href="#main-content" class="skip-link">Skip to app</a>
+
+  <!-- Console Header & Control Center -->
+  <header class="console-header">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <img src="logo-basket.png" alt="MyYardBasket basket icon" class="brand-logo-img">
+      </span>
+      <h1>MyYardBasket <span>MVP Demo Console</span></h1>
+    </div>
+
+    <div class="sim-controls">
+      <button type="button" id="console-theme-toggle" class="theme-toggle-pill" onclick="toggleTheme()" aria-label="Toggle dark mode">
+        <span class="theme-toggle-track"><span class="theme-toggle-thumb"></span></span>
+        <span class="theme-toggle-text">🌙 Dark</span>
+      </button>
+      <span class="sim-user-label">Switch Active Simulator User:</span>
+      <div class="user-selector">
+        <button class="user-btn" data-idx="0" onclick="setActiveUserIdx(0)">Alice (Seller)</button>
+        <button class="user-btn active" data-idx="1" onclick="setActiveUserIdx(1)">Bob (Buyer)</button>
+        <button class="user-btn" data-idx="2" onclick="setActiveUserIdx(2)">Charlie (Neighbor)</button>
+        <button type="button" class="user-btn user-btn--warn" onclick="resetDemoOnboardingUser()" title="Reset Charlie to Unverified to replay onboarding">↺ Reset Charlie</button>
+        <button type="button" id="auth-mode-toggle-btn" class="user-btn user-btn--auth" onclick="toggleAuthMode()" title="Switch between 1-click Demo Personas and Live Firebase Auth">🔐 Auth: Demo</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Dashboard Container -->
+  <main id="main-content" class="dashboard-container">
+
+    <!-- Left Panel: Guided Walkthrough & Live Ledger DB Inspector -->
+    <section class="side-panel">
+
+      <!-- Guided Walkthrough -->
+      <div class="panel-card">
+        <h2>
+          <span class="panel-icon-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9" />
+              <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+            </svg>
+          </span>
+          How to Test Dual-Mode Meetup Plan &amp; Tokenomics:
+        </h2>
+        <ul class="guide-list">
+          <li>
+            <span class="guide-step-num" aria-hidden="true">1</span>
+            <div>
+              <strong>Set Profile Mini-Calendar.</strong> Open <strong>Profile</strong> to set your default days &amp; hours (e.g. <code>M, T, Th, F · 4–8 PM</code>), email, and vehicle tag.
+            </div>
+          </li>
+          <li>
+            <span class="guide-step-num" aria-hidden="true">2</span>
+            <div>
+              <strong>Reserve &amp; Propose Slots.</strong> As <strong>Bob</strong>, tap <strong>Reserve</strong> on <em>Pineapple Guava (Feijoas)</em> → top up Seeds inline if needed → pick 1 preferred slot (+ up to 2 backups).
+            </div>
+          </li>
+          <li>
+            <span class="guide-step-num" aria-hidden="true">3</span>
+            <div>
+              <strong>Seller Approves 1 Slot.</strong> Switch to <strong>Alice</strong> → <strong>Pickup</strong> tab → review quantity, special request &amp; approve 1 slot. Confirmation email lands in Bob's <strong>Messages → Emails</strong> tab (<svg class="inline-mail-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2" /><path d="M22 7l-10 6L2 7" /></svg>).
+            </div>
+          </li>
+          <li>
+            <span class="guide-step-num" aria-hidden="true">4</span>
+            <div>
+              <strong>T-2h Auto-Unlock &amp; Curbside Ping.</strong> Back to <strong>Bob</strong> → notice exact address is locked until 2h before meetup → tap <strong>Yes, I'm Coming</strong> → click <em>Fast-Forward to T-2h Unlock</em> → tap <strong>🚗 I'm Here!</strong>
+            </div>
+          </li>
+          <li>
+            <span class="guide-step-num" aria-hidden="true">5</span>
+            <div>
+              <strong>Floor-Rounded Weight Settle.</strong> Confirm agreed weight in 1 tap, or tap <em>Weight Changed? Adjust</em> to test proportional floor-rounded Seed settlement &amp; instant refund.
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <!-- Users Database State -->
+      <div class="panel-card">
+        <h2>
+          <span class="panel-icon-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+              <circle cx="9" cy="7" r="4" />
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+              <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+            </svg>
+          </span>
+          Users DB (with Addresses)
+        </h2>
+        <div id="console-users-table"></div>
+      </div>
+
+      <!-- Listings Database State -->
+      <div class="panel-card">
+        <h2>
+          <span class="panel-icon-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <path d="M16 10a4 4 0 0 1-8 0" />
+            </svg>
+          </span>
+          Listings DB (with Pickup Info)
+        </h2>
+        <div id="console-listings-table"></div>
+      </div>
+
+      <!-- Ledger database state -->
+      <div class="panel-card">
+        <h2>
+          <span class="panel-icon-badge" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <line x1="8" y1="13" x2="16" y2="13" />
+              <line x1="8" y1="17" x2="14" y2="17" />
+            </svg>
+          </span>
+          Transaction Ledger (Double-Entry)
+        </h2>
+        <div id="console-ledger-table" style="width: 100%; border-collapse: collapse;"></div>
+      </div>
+
+    </section>
+
+    <!-- Center Panel: Interactive Phone Shell -->
+    <section class="phone-panel">
+      <div class="phone-mockup">
+
+        <!-- Top phone details -->
+        <div class="phone-notch"></div>
+
+        <!-- Screen container -->
+        <div class="phone-screen">
+
+          <!-- Status Bar -->
+          <div class="status-bar">
+            <span>9:41</span>
+            <div class="status-right">
+              <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+                <path
+                  d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z" />
+              </svg>
+              <span>5G</span>
+              <span>100%</span>
+            </div>
+          </div>
+
+          <!-- App Top Header -->
+          <header class="app-header">
+            <div class="app-brand">
+              <span class="app-brand-mark" aria-hidden="true">
+                <img src="logo-basket.png" alt="MyYardBasket basket icon" class="brand-logo-img">
+              </span>
+              <span>MyYardBasket</span>
+            </div>
+            <div id="active-user-display"></div>
+          </header>
+
+          <!-- App main body -->
+          <div class="app-body">
+
+            <!-- Screen 1: Feed (Marketplace) -->
+            <div id="feed-screen" class="app-screen active"></div>
+
+            <!-- Screen 1b: Listing Detail View (on tap/click) -->
+            <div id="listing-detail-screen" class="app-screen"></div>
+
+            <!-- Screen 2: List Item Form -->
+            <div id="list-item-screen" class="app-screen">
+              <div class="list-screen-header">
+                <h2 style="font-family: var(--font-display); font-size: 1.25rem;" id="list-form-heading">List Backyard Item</h2>
+                <button type="button" id="cancel-draft-edit-btn" class="draft-reset-btn" style="display:none;" onclick="resetListingForm()">New Listing</button>
+              </div>
+
+              <!-- Private Drafts Tray -->
+              <div id="seller-drafts-container"></div>
+
+              <!-- Escrow-Safe Edit Lock Notice (shown when editing partially claimed listings) -->
+              <div id="edit-listing-lock-banner" class="edit-lock-banner" style="display:none;"></div>
+
+              <form class="mock-card-form" id="list-item-form" style="gap:0.85rem;" onsubmit="submitNewListing(event, 'Available')">
+                <input type="hidden" id="editing-listing-id" value="">
+
+                <!-- Real Photo Upload (1-4 photos, auto-compressed + EXIF GPS stripped) -->
+                <div class="form-group">
+                  <label>Real Photos <span style="color:var(--text-muted);font-weight:400;">(up to 4 · auto-compressed &amp; GPS stripped)</span></label>
+                  <div class="photo-uploader-box">
+                    <div id="listing-photo-previews" class="photo-preview-grid"></div>
+                    <label class="photo-add-btn">
+                      📷 Add Photo(s)
+                      <input type="file" id="listing-photo-input" accept="image/*" multiple style="display:none;" onchange="handleListingPhotosSelected(this)">
+                    </label>
+                  </div>
+                </div>
+
+                <!-- Seller-Side AI Draft Assistant (Gemini 2.5 Flash-Lite Ready) -->
+                <div class="ai-draft-card">
+                  <div class="ai-draft-header">
+                    <span>✨ AI Draft Assistant</span>
+                    <span class="ai-cost-pill">Flash-Lite · ~$0.0003</span>
+                  </div>
+                  <label for="ai-draft-note-input" class="sr-only">Optional note for AI draft</label>
+                  <input type="text" class="form-input" id="ai-draft-note-input" name="ai_draft_note"
+                    placeholder="Optional note: e.g. 3 lbs cherry tomatoes picked today, 1 lb bags">
+                  <button type="button" class="ai-draft-btn" id="ai-draft-generate-btn" onclick="generateAIDraftFromForm()">
+                    ✨ Auto-Draft from Photo + Note
+                  </button>
+                  <div id="ai-confirm-chips-container"></div>
+                </div>
+
+                <!-- Listing Type & 5 Categories -->
+                <div class="form-group">
+                  <label for="listing-type-select">Listing Type</label>
+                  <select id="listing-type-select" class="form-input" onchange="onListingTypeChange()">
+                    <option value="Offer" selected>Offer (I have this item)</option>
+                    <option value="Need">Need (I want this item)</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label>Category</label>
+                  <div class="category-chip-grid" id="category-selector-grid"></div>
+                </div>
+
+                <div class="form-group">
+                  <label for="listing-readiness-select">Freshness / Rooted Readiness Cue</label>
+                  <select id="listing-readiness-select" class="form-input" onchange="renderCategoryFormDetails()"></select>
+                </div>
+
+                <div class="form-group form-grid-title-row">
+                  <div>
+                    <label for="listing-title-input">Listing Title</label>
+                    <input type="text" class="form-input" id="listing-title-input" required
+                      placeholder="e.g. Sungold Cherry Tomatoes">
+                  </div>
+                  <div>
+                    <label for="listing-variety-input">Variety <span style="color:var(--text-muted);font-weight:400;">(opt)</span></label>
+                    <input type="text" class="form-input" id="listing-variety-input"
+                      placeholder="e.g. Sungold">
+                  </div>
+                </div>
+
+                <!-- Seed Tier (Canonical 5 / 10 / 15) -->
+                <div class="form-group" id="listing-tier-group">
+                  <label>Seed Tier per Min Order (Seller Burn &amp; Net)</label>
+                  <div class="segmented-control">
+                    <button type="button" class="segmented-btn selected" data-tier="5" onclick="selectTier(5)">
+                      5 Seeds
+                      <small>Basic · Burn 1 · Net 4</small>
+                    </button>
+                    <button type="button" class="segmented-btn" data-tier="10" onclick="selectTier(10)">
+                      10 Seeds
+                      <small>Premium · Burn 1 · Net 9</small>
+                    </button>
+                    <button type="button" class="segmented-btn" data-tier="15" onclick="selectTier(15)">
+                      15 Seeds
+                      <small>Rare · Burn 2 · Net 13</small>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Structured Min Qty + UOM + Total Lots -->
+                <div class="form-group">
+                  <div style="display:grid;grid-template-columns:0.85fr 1fr 0.85fr;gap:0.5rem;">
+                    <div>
+                      <label for="listing-min-qty">Min Qty</label>
+                      <input type="number" class="form-input" id="listing-min-qty" min="0.25" max="100" step="0.25" value="1"
+                        inputmode="decimal" oninput="updateListingQtySummary()">
+                    </div>
+                    <div>
+                      <label for="listing-uom-select">UOM</label>
+                      <select id="listing-uom-select" class="form-input" onchange="updateListingQtySummary()"></select>
+                    </div>
+                    <div>
+                      <label for="listing-moq-total">Total Lots</label>
+                      <input type="number" class="form-input" id="listing-moq-total" min="1" max="100" value="1"
+                        inputmode="numeric" oninput="updateListingQtySummary()">
+                    </div>
+                  </div>
+                  <div id="listing-qty-summary" class="form-helper-pill">5 Seeds · 1 lb min · 1 lot (1 lb total)</div>
+                </div>
+
+                <!-- Chemical-Free & Growing Practice (Profile Default + 1-Tap Override) -->
+                <div class="form-group chemfree-card">
+                  <label class="chemfree-toggle-row">
+                    <input type="checkbox" id="listing-chemical-free-toggle" onchange="onChemicalFreeToggleChange()">
+                    <span><strong>🌿 Chemical-Free / No Synthetic Pesticides</strong></span>
+                  </label>
+                  <div id="listing-chemfree-source-note" class="form-subhint">Pre-filled from your Garden Profile. Tap to change</div>
+                  <div class="growing-tag-chips" id="listing-growing-tags"></div>
+                  <input type="text" class="form-input" id="listing-growing-notes" style="margin-top:0.45rem;"
+                    placeholder="Optional growing note (e.g. chicken manure &amp; backyard compost)">
+                </div>
+
+                <!-- Category-Specific Adaptive Fields -->
+                <div id="listing-category-details-container" class="category-details-box"></div>
+
+                <!-- Description & Care Tip -->
+                <div class="form-group">
+                  <label for="listing-description-input">Short Description <span style="color:var(--text-muted);font-weight:400;">(optional)</span></label>
+                  <textarea class="form-input" id="listing-description-input" rows="2"
+                    placeholder="Taste, ripeness, plant health, or surplus story..."></textarea>
+                </div>
+
+                <div class="form-group">
+                  <label for="listing-care-tip-input">Care / Kitchen Tip <span style="color:var(--text-muted);font-weight:400;">(optional)</span></label>
+                  <input type="text" class="form-input" id="listing-care-tip-input"
+                    placeholder="e.g. Rinse before eating; store at room temp">
+                </div>
+
+                <!-- Fulfillment Mode, Pickup Window & Privacy-Safe Notes -->
+                <div class="form-group">
+                  <label for="listing-fulfillment-mode">Meetup / Fulfillment Mode</label>
+                  <select id="listing-fulfillment-mode" class="form-input" onchange="onListingFulfillmentModeChange()">
+                    <option value="porch_instant">⚡ Instant Porch Drop (Ready Now, Immediate Address Unlock)</option>
+                    <option value="scheduled_meetup">🗓️ Scheduled Meetup (Buyer Picks From Your Calendar + T-2h Unlock)</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="listing-meetup-location-type">Meetup / Pickup Location</label>
+                  <select id="listing-meetup-location-type" class="form-input" onchange="onListingMeetupLocationTypeChange()">
+                    <option value="home">🏠 My Profile / Verified Address</option>
+                    <option value="custom">📍 Custom In-Person Meetup Spot (Different from Verified Address)</option>
+                  </select>
+                </div>
+
+                <div id="listing-custom-meetup-box" class="category-details-box" style="display:none;margin-bottom:0.5rem;">
+                  <div class="cat-details-heading">📍 Custom In-Person Meetup Location</div>
+                  <div class="form-subhint" style="margin-bottom:0.45rem;">Same T-2h address privacy &amp; 25-mile geo-fence rules apply; exact spot stays hidden until unlocked.</div>
+                  <label for="listing-custom-street" class="sr-only">Custom meetup street or spot</label>
+                  <input type="text" class="form-input" id="listing-custom-street" name="custom_meetup_street" placeholder="Spot / Street (e.g. Central Park Pavilion, 909 Kiely Blvd)" style="margin-bottom:0.4rem;">
+                  <div class="custom-meetup-city-row">
+                    <div>
+                      <label for="listing-custom-city" class="sr-only">Custom meetup city</label>
+                      <input type="text" class="form-input" id="listing-custom-city" name="custom_meetup_city" placeholder="City">
+                    </div>
+                    <div>
+                      <label for="listing-custom-state" class="sr-only">Custom meetup state</label>
+                      <input type="text" class="form-input" id="listing-custom-state" name="custom_meetup_state" value="CA" maxlength="2" placeholder="CA">
+                    </div>
+                    <div>
+                      <label for="listing-custom-zip" class="sr-only">Custom meetup ZIP code</label>
+                      <input type="text" class="form-input" id="listing-custom-zip" name="custom_meetup_zip" maxlength="5" inputmode="numeric" placeholder="ZIP">
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-group form-grid-2col">
+                  <div>
+                    <label for="listing-pickup-mode">Handoff Style</label>
+                    <select id="listing-pickup-mode" class="form-input">
+                      <option value="porch_async">Zero-Contact Porch</option>
+                      <option value="porch_window">Scheduled Porch Window</option>
+                      <option value="curbside_walkout">Curbside / Walk-Out</option>
+                      <option value="pick_together">Pick Together / Flex</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="listing-pickup-window">Baseline Window</label>
+                    <input type="text" class="form-input" id="listing-pickup-window"
+                      placeholder="e.g. M, T, Th, F · 4–8 PM">
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="listing-public-prep-notes">Public Prep Note <span style="color:var(--text-muted);font-weight:400;">(shown before claim)</span></label>
+                  <input type="text" class="form-input" id="listing-public-prep-notes"
+                    placeholder="e.g. Heavy pot, bring a tote bag">
+                </div>
+
+                <div class="form-group">
+                  <label for="listing-pickup-instructions">Private Porch Instructions <span style="color:var(--text-muted);font-weight:400;">(revealed after claim)</span></label>
+                  <textarea class="form-input" id="listing-pickup-instructions" rows="2"
+                    placeholder="e.g. Paper bag behind front gate planter."></textarea>
+                </div>
+
+                <!-- Optional Fallback Icon (when no real photo uploaded) -->
+                <details class="fallback-preset-details">
+                  <summary>Fallback Icon (used only if no photo uploaded)</summary>
+                  <div class="preset-grid" id="preset-container" style="margin-top:0.5rem;"></div>
+                </details>
+
+                <div style="display:grid;grid-template-columns:0.8fr 1.2fr;gap:0.55rem;margin-top:0.25rem;">
+                  <button type="button" id="listing-draft-btn" class="draft-save-btn" onclick="submitNewListing(event, 'Draft')">
+                    💾 Save Draft
+                  </button>
+                  <button type="submit" id="listing-submit-btn" class="submit-btn">
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                      <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" />
+                    </svg>
+                    Publish Listing
+                  </button>
+                </div>
+                <button type="button" id="listing-remove-btn" class="remove-listing-btn" style="display:none;" onclick="removeCurrentEditingListing()">
+                  🗑️ Remove Listing from Feed
+                </button>
+              </form>
+            </div>
+
+            <!-- Screen 3: Verification (Porch Pickup) -->
+            <div id="verification-screen" class="app-screen"></div>
+
+            <!-- Screen 4: Wallet -->
+            <div id="wallet-screen" class="app-screen">
+              <h2 style="font-family: var(--font-display); font-size: 1.25rem;">Wallet Balance</h2>
+
+              <div class="wallet-card">
+                <div class="wallet-balance-row">
+                  <div>
+                    <span class="wallet-lbl">Total Seeds</span>
+                    <div class="wallet-amt">
+                      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17 8C8 10 5.9 16.17 3.82 21h1.9l1-2.3A4.49 4.49 0 008 19c8 0 9-8 9-8-.9.4-2 .72-3 .8C18 9 17 8 17 8z"/></svg>
+                      <span id="wallet-total-bal-screen" class="wallet-total-bal">0</span>
+                    </div>
+                  </div>
+                </div>
+                <h3 style="font-family: var(--font-display); font-size: 1.1rem; margin-top: 1rem;">Transaction History</h3>
+                <button class="toggle-ledger-btn" onclick="toggleWalletLedger()" style="margin-top:0.5rem;">Toggle History</button>
+                <div id="wallet-ledger-container" class="ledger-card" style="display: none;"></div>
+              </div>
+
+              <div class="topup-header">Stripe Sandbox Top-up</div>
+              <div class="topup-grid">
+                <button class="topup-btn" onclick="openStripeCheckout(10, 4.99)">
+                  <span>Buy 10 Seeds</span>
+                  <span class="price">$4.99</span>
+                </button>
+                <button class="topup-btn" onclick="openStripeCheckout(40, 14.99)">
+                  <span>Buy 40 Seeds</span>
+                  <span class="price">$14.99</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Screen 5: Profile -->
+            <div id="profile-screen" class="app-screen"></div>
+
+            <!-- Screen 5b: Public Profile (read-only) -->
+            <div id="public-profile-screen" class="app-screen"></div>
+
+            <!-- Screen 8: Identity Verification Flow -->
+            <div id="verify-identity-screen" class="app-screen"></div>
+
+            <!-- Screen 6: Messages (Chats + Meetup Emails) -->
+            <div id="messages-screen" class="app-screen">
+              <h2 style="font-family: var(--font-display); font-size: 1.25rem;">Messages</h2>
+              <div class="messages-subtabs" role="tablist" aria-label="Message views">
+                <button type="button" id="msg-tab-chats" class="msg-subtab-btn active" role="tab" aria-selected="true" onclick="switchMessagesSubTab('chats')">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                  </svg>
+                  <span>Chats</span>
+                </button>
+                <button type="button" id="msg-tab-emails" class="msg-subtab-btn" role="tab" aria-selected="false" onclick="switchMessagesSubTab('emails')">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="2" y="4" width="20" height="16" rx="2" />
+                    <path d="M22 7l-10 6L2 7" />
+                  </svg>
+                  <span>Emails</span>
+                  <span id="msg-emails-tab-badge" class="msg-tab-badge" style="display:none;">0</span>
+                </button>
+              </div>
+              <div id="conversations-list" class="conversations-list"></div>
+              <div id="messages-emails-panel" class="messages-emails-panel" style="display:none;"></div>
+            </div>
+
+            <!-- Screen 7: Chat Room -->
+            <div id="chat-screen" class="app-screen" style="flex-direction: column;">
+              <div class="chat-header">
+                <button class="chat-back-btn" onclick="goBackFromChat()">←</button>
+                <div class="chat-header-info">
+                  <div id="chat-header-name" class="chat-header-name">Lister Name</div>
+                  <div id="chat-header-listing" class="chat-header-listing">Listing Title</div>
+                </div>
+              </div>
+              <div id="chat-messages-container" class="chat-messages-container"></div>
+              <div id="chat-quick-replies" class="chat-quick-replies"></div>
+              <div class="chat-input-area">
+                <label for="chat-message-input" class="sr-only">Message text</label>
+                <input type="text" id="chat-message-input" name="chat_message" placeholder="Type a message..." onkeydown="handleChatInputKey(event)">
+                <button class="chat-send-btn" onclick="sendChatMessage()">Send</button>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Rating Modal (bottom-sheet, shown after successful pickup) -->
+          <div class="rating-modal-overlay" id="rating-modal-overlay">
+            <div class="rating-modal">
+              <div class="rating-drag-handle"></div>
+
+              <!-- Form State -->
+              <div class="rating-form-state" id="rating-form-state">
+                <div id="rating-receipt-box"></div>
+                <div class="rating-header">
+                  <div class="rating-title">Help neighbors by rating</div>
+                  <div class="rating-subtitle">Rate your exchange with</div>
+                  <div id="rating-seller-name" class="rating-item-chip">🌱 Seller Name</div>
+                </div>
+
+                <!-- 4-Rubric Per-Dimension 1-3 Picker -->
+                <div class="rubric-rating-list" id="rubric-rating-list">
+                  <div class="rubric-rate-row" data-rubric="Items as Described ✅">
+                    <span class="rubric-rate-label">Items as Described ✅</span>
+                    <div class="rubric-rate-btns">
+                      <button type="button" class="rubric-pt-btn" data-score="1" onclick="selectRubricScore('Items as Described ✅', 1)" title="Needs Improvement">😕 1</button>
+                      <button type="button" class="rubric-pt-btn" data-score="2" onclick="selectRubricScore('Items as Described ✅', 2)" title="Good">👍 2</button>
+                      <button type="button" class="rubric-pt-btn" data-score="3" onclick="selectRubricScore('Items as Described ✅', 3)" title="Exceptional">🌟 3</button>
+                    </div>
+                  </div>
+                  <div class="rubric-rate-row" data-rubric="Great Quality 🌿">
+                    <span class="rubric-rate-label">Great Quality 🌿</span>
+                    <div class="rubric-rate-btns">
+                      <button type="button" class="rubric-pt-btn" data-score="1" onclick="selectRubricScore('Great Quality 🌿', 1)" title="Needs Improvement">😕 1</button>
+                      <button type="button" class="rubric-pt-btn" data-score="2" onclick="selectRubricScore('Great Quality 🌿', 2)" title="Good">👍 2</button>
+                      <button type="button" class="rubric-pt-btn" data-score="3" onclick="selectRubricScore('Great Quality 🌿', 3)" title="Exceptional">🌟 3</button>
+                    </div>
+                  </div>
+                  <div class="rubric-rate-row" data-rubric="Smooth Pickup 📦">
+                    <span class="rubric-rate-label">Smooth Pickup 📦</span>
+                    <div class="rubric-rate-btns">
+                      <button type="button" class="rubric-pt-btn" data-score="1" onclick="selectRubricScore('Smooth Pickup 📦', 1)" title="Needs Improvement">😕 1</button>
+                      <button type="button" class="rubric-pt-btn" data-score="2" onclick="selectRubricScore('Smooth Pickup 📦', 2)" title="Good">👍 2</button>
+                      <button type="button" class="rubric-pt-btn" data-score="3" onclick="selectRubricScore('Smooth Pickup 📦', 3)" title="Exceptional">🌟 3</button>
+                    </div>
+                  </div>
+                  <div class="rubric-rate-row" data-rubric="Would Trade Again 🔄">
+                    <span class="rubric-rate-label">Would Trade Again 🔄</span>
+                    <div class="rubric-rate-btns">
+                      <button type="button" class="rubric-pt-btn" data-score="1" onclick="selectRubricScore('Would Trade Again 🔄', 1)" title="Needs Improvement">😕 1</button>
+                      <button type="button" class="rubric-pt-btn" data-score="2" onclick="selectRubricScore('Would Trade Again 🔄', 2)" title="Good">👍 2</button>
+                      <button type="button" class="rubric-pt-btn" data-score="3" onclick="selectRubricScore('Would Trade Again 🔄', 3)" title="Exceptional">🌟 3</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="rating-label" id="rating-label">Rate all 4 rubrics (1 = Needs Improvement · 2 = Good · 3 = Exceptional)</div>
+
+                <!-- Actions -->
+                <div class="rating-actions">
+                  <button class="rating-submit-btn" id="rating-submit-btn" onclick="submitRatingFromModal()">
+                    ✨ Submit Rating
+                  </button>
+                  <button class="rating-skip-btn" onclick="closeRatingModal()">Skip for now</button>
+                </div>
+              </div>
+
+              <!-- Success State -->
+              <div class="rating-success-state" id="rating-success-state">
+                <div class="rating-success-emoji">🌟</div>
+                <div class="rating-success-title">Feedback recorded</div>
+                <div class="rating-success-sub" id="rating-success-sub">Your rating helps build trust in the neighborhood.</div>
+              </div>
+
+            </div>
+          </div>
+
+          <div class="report-modal-overlay" id="report-modal-overlay">
+            <div class="report-modal">
+              <div class="report-modal-header">
+                <div class="report-modal-title">Report a Neighbor</div>
+                <button class="report-close-btn" onclick="closeReportModal()">&times;</button>
+              </div>
+              <div class="report-form-state">
+                <p style="font-size:0.78rem;color:var(--text-muted);margin-bottom:0.75rem;line-height:1.4;">
+                  Reporting <strong class="report-target-name"></strong>. Reports are reviewed by our team. Your identity is not shared with the reported user.
+                </p>
+                <div class="form-group" style="margin-bottom:0.65rem;">
+                  <label for="report-reason" style="font-size:0.75rem;">Reason</label>
+                  <select id="report-reason" name="report_reason" class="form-input" style="font-size:0.83rem;">
+                    <option value="">Select a reason…</option>
+                    <option value="no_show">No-show / didn't leave item</option>
+                    <option value="wrong_item">Item was different than listed</option>
+                    <option value="unsafe_interaction">Uncomfortable interaction</option>
+                    <option value="fake_profile">Suspected fake profile</option>
+                    <option value="harassment">Harassment or threatening behavior</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin-bottom:0.75rem;">
+                  <label for="report-freetext" style="font-size:0.75rem;">Additional details <span style="color:var(--text-muted);font-weight:400;">(optional)</span></label>
+                  <textarea id="report-freetext" name="report_freetext" class="form-input" rows="3" placeholder="Describe what happened…" style="font-size:0.82rem;"></textarea>
+                </div>
+                <label class="chemfree-toggle-row" style="margin-bottom:0.75rem;font-size:0.78rem;">
+                  <input type="checkbox" id="report-block-user" checked>
+                  <span><strong>Block this neighbor immediately</strong> (hide their listings, chats &amp; claims)</span>
+                </label>
+                <button class="submit-btn" style="background:var(--accent-terracotta);width:100%;" onclick="submitReport()">
+                  Submit Report
+                </button>
+              </div>
+              <div class="report-submitted-state" id="report-submitted-state">
+                <div style="font-size:2rem;">✅</div>
+                <div style="font-weight:600;font-size:0.9rem;">Report submitted</div>
+                <div style="font-size:0.78rem;color:var(--text-muted);">Thank you. Our team will review this.</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Claim Order Bottom-Sheet Modal (MOQ Bulk Selector + Seeds Required) -->
+          <div class="claim-modal-overlay" id="claim-modal-overlay" onclick="if(event.target===this) closeClaimModal()">
+            <div class="claim-modal">
+              <div class="rating-drag-handle"></div>
+              <div class="claim-modal-header">
+                <div class="claim-modal-title">Claim Item</div>
+                <button type="button" class="report-close-btn" onclick="closeClaimModal()">&times;</button>
+              </div>
+              <div id="claim-modal-body"></div>
+            </div>
+          </div>
+
+          <!-- Meetup & Reminder Email Inbox Modal -->
+          <div class="claim-modal-overlay" id="email-inbox-modal-overlay" onclick="if(event.target===this) closeEmailInboxModal()">
+            <div class="claim-modal">
+              <div class="rating-drag-handle"></div>
+              <div class="claim-modal-header">
+                <div class="claim-modal-title">✉️ Meetup &amp; Reminder Emails</div>
+                <button type="button" class="report-close-btn" onclick="closeEmailInboxModal()">&times;</button>
+              </div>
+              <div id="email-inbox-modal-body"></div>
+            </div>
+          </div>
+
+          <!-- First-Run Trust Primer Modal -->
+          <div class="claim-modal-overlay" id="trust-primer-overlay" onclick="if(event.target===this) dismissTrustPrimer()">
+            <div class="claim-modal" style="max-height:92%;overflow-y:auto;">
+              <div class="rating-drag-handle"></div>
+              <div style="text-align:center;padding:0.2rem 0 0.45rem;">
+                <div style="font-size:1.9rem;margin-bottom:0.25rem;">🌱</div>
+                <h3 style="font-family:var(--font-display);font-size:1.1rem;margin-bottom:0.2rem;">Welcome to MyYardBasket</h3>
+                <p style="font-size:0.76rem;color:var(--text-muted);line-height:1.4;">Swap backyard produce, plants &amp; seeds using <strong>Seeds</strong> (barter points) with neighborhood safeguards:</p>
+              </div>
+              <div class="vn-primer-list">
+                <div class="vn-primer-item" style="border-color:rgba(74,222,128,0.35);background:rgba(74,222,128,0.07);">
+                  <span>🌾</span>
+                  <div>
+                    <strong>Seeds = Barter Points (Not Cash)</strong>
+                    <div class="vn-primer-sub"><strong>Earn:</strong> List &amp; share your backyard surplus (you also start with 5 free Seeds).<br><strong>Spend:</strong> Claim neighbors' produce, cuttings &amp; plants, held in escrow until pickup. (Top up anytime in Wallet.)</div>
+                  </div>
+                </div>
+                <div class="vn-primer-item">
+                  <span>🛡️</span>
+                  <div><strong>Verified Neighbors</strong><div class="vn-primer-sub">Email + phone carrier check to trade; Govt ID or 15-day US mail code for Verified Neighbor.</div></div>
+                </div>
+                <div class="vn-primer-item">
+                  <span>📍</span>
+                  <div><strong>Meetup Duality (Home or Public Spot)</strong><div class="vn-primer-sub">Meet at your porch or pick a separate in-person meetup spot within 25 miles. Never forced to share your home address.</div></div>
+                </div>
+                <div class="vn-primer-item">
+                  <span>🔒</span>
+                  <div><strong>Same T-2h Privacy &amp; Escrow</strong><div class="vn-primer-sub">Whether home or custom meetup spot, exact locations stay hidden until 2 hours before pickup.</div></div>
+                </div>
+              </div>
+              <button class="submit-btn" style="width:100%;margin-top:0.8rem;" onclick="dismissTrustPrimer()">Got it, start browsing</button>
+            </div>
+          </div>
+
+          <!-- Just-in-Time (JIT) Verification Gate Modal -->
+          <div class="claim-modal-overlay" id="jit-verify-overlay" onclick="if(event.target===this) closeJITVerifyModal()">
+            <div class="claim-modal">
+              <div class="rating-drag-handle"></div>
+              <div class="claim-modal-header">
+                <div class="claim-modal-title" id="jit-verify-title">🛡️ Quick Verification Needed</div>
+                <button type="button" class="report-close-btn" onclick="closeJITVerifyModal()">&times;</button>
+              </div>
+              <div id="jit-verify-body" style="font-size:0.82rem;color:var(--text-muted);line-height:1.5;margin-bottom:0.85rem;"></div>
+              <button class="submit-btn" id="jit-verify-cta" style="width:100%;" onclick="proceedToJITVerification()">Verify Phone (30 sec) →</button>
+              <button class="rating-skip-btn" style="width:100%;margin-top:0.4rem;" onclick="closeJITVerifyModal()">Keep Browsing</button>
+            </div>
+          </div>
+
+          <!-- Live Firebase Auth Sign-In / Sign-Up Overlay (Prod Mode or Live Auth Preview) -->
+          <div class="claim-modal-overlay" id="auth-screen-overlay">
+            <div class="claim-modal" style="max-height:92%;overflow-y:auto;">
+              <div style="text-align:center;padding:0.35rem 0 0.75rem;">
+                <div style="font-size:2.2rem;margin-bottom:0.25rem;">🌱</div>
+                <h3 style="font-family:var(--font-display);font-size:1.2rem;margin-bottom:0.2rem;">Sign in to MyYardBasket</h3>
+                <p style="font-size:0.76rem;color:var(--text-muted);">Hyperlocal backyard barter with verified neighbors</p>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:0.5rem;margin-bottom:0.85rem;">
+                <button type="button" class="submit-btn" style="width:100%;background:#ffffff;color:#111827;" onclick="signInWithGoogle()">
+                  🔵 Continue with Google
+                </button>
+                <button type="button" class="submit-btn" style="width:100%;background:#111827;color:#ffffff;border:1px solid rgba(255,255,255,0.2);" onclick="signInWithApple()">
+                   Continue with Apple / Passkey
+                </button>
+              </div>
+              <div style="text-align:center;font-size:0.72rem;color:var(--text-muted);margin:0.5rem 0;">or use email &amp; password</div>
+              <form onsubmit="submitEmailAuth(event)" style="display:flex;flex-direction:column;gap:0.55rem;">
+                <label for="auth-name-input" class="sr-only">Full Name</label>
+                <input type="text" class="form-input" id="auth-name-input" name="name" autocomplete="name" placeholder="Full Name (for new accounts)" style="display:none;">
+                <label for="auth-email-input" class="sr-only">Email Address</label>
+                <input type="email" class="form-input" id="auth-email-input" name="email" autocomplete="email" placeholder="you@example.com" required>
+                <label for="auth-password-input" class="sr-only">Password</label>
+                <input type="password" class="form-input" id="auth-password-input" name="password" autocomplete="current-password" placeholder="Password (min 6 chars)" minlength="6" required>
+                <div id="auth-error-msg" class="vn-error-msg"></div>
+                <button type="submit" class="submit-btn" id="auth-submit-btn" style="width:100%;">Sign In</button>
+              </form>
+              <div style="text-align:center;margin-top:0.6rem;">
+                <button type="button" id="auth-mode-switch-link" onclick="toggleEmailSignUpMode()" style="background:none;border:none;color:var(--accent-green);font-size:0.76rem;cursor:pointer;">New neighbor? Create an account</button>
+              </div>
+              <div id="auth-demo-fallback-wrap" style="text-align:center;margin-top:0.75rem;padding-top:0.65rem;border-top:1px solid var(--border-color);">
+                <button type="button" onclick="toggleAuthMode('demo')" style="background:none;border:none;color:var(--text-muted);font-size:0.74rem;cursor:pointer;">← Return to 1-Click Demo Personas</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Phone Navigation -->
+          <nav class="bottom-nav">
+            <button class="nav-item active" data-screen="feed" onclick="navigateTo('feed')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+                <polyline points="9 22 9 12 15 12 15 22" />
+              </svg>
+              <span>Feed</span>
+            </button>
+            <button class="nav-item" data-screen="list-item" onclick="navigateTo('list-item')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="10" />
+                <line x1="12" y1="8" x2="12" y2="16" />
+                <line x1="8" y1="12" x2="16" y2="12" />
+              </svg>
+              <span>List Item</span>
+            </button>
+            <button class="nav-item" data-screen="verification" onclick="navigateTo('verification')">
+              <div style="position: relative; display: inline-flex; align-items: center; justify-content: center;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <span id="nav-pickup-badge" class="badge-unread-dot nav-count-dot" style="display: none;"></span>
+              </div>
+              <span>Pickup</span>
+            </button>
+            <button class="nav-item" data-screen="wallet" onclick="navigateTo('wallet')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="2" y="4" width="20" height="16" rx="2" ry="2" />
+                <line x1="12" y1="4" x2="12" y2="20" />
+              </svg>
+              <span>Wallet</span>
+            </button>
+            <button class="nav-item" data-screen="messages" onclick="navigateTo('messages')">
+              <div style="position: relative; display: inline-flex; align-items: center; justify-content: center;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                </svg>
+                <span id="nav-unread-badge" class="badge-unread-dot" style="display: none;"></span>
+              </div>
+              <span>Messages</span>
+            </button>
+            <button class="nav-item" data-screen="profile" onclick="navigateTo('profile')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
+              <span>Profile</span>
+            </button>
+          </nav>
+
+          <!-- Mock Stripe Overlay Sandbox -->
+          <div class="stripe-overlay" id="stripe-overlay">
+            <div class="stripe-modal">
+
+              <!-- Card Screen -->
+              <div id="stripe-card-screen" class="mock-card-form" style="display: flex;">
+                <div class="stripe-header">
+                  <span class="stripe-title">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                      <path
+                        d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4v-4h16v4zm0-5H4V9h16v4z" />
+                    </svg>
+                    Stripe Sandbox
+                  </span>
+                  <button class="stripe-close" onclick="closeStripeCheckout()">&times;</button>
+                </div>
+
+                <div class="stripe-amount-summary">
+                  <span id="stripe-summary-desc">Seeds Top-Up: 10 Seeds</span>
+                  <strong>$<span id="stripe-summary-price">4.99</span></strong>
+                </div>
+
+                <form onsubmit="processMockStripePayment(event)" class="mock-card-form" style="gap:0.75rem;">
+                  <div>
+                    <label for="stripe-card-number" class="stripe-input-lbl">Card Number</label>
+                    <input type="text" id="stripe-card-number" name="card_number" autocomplete="cc-number" class="stripe-input" value="4242 4242 4242 4242" required
+                      placeholder="Card Number">
+                  </div>
+                  <div class="stripe-row">
+                    <div>
+                      <label for="stripe-card-exp" class="stripe-input-lbl">Expires</label>
+                      <input type="text" id="stripe-card-exp" name="card_exp" autocomplete="cc-exp" class="stripe-input" value="12/29" required placeholder="MM/YY">
+                    </div>
+                    <div>
+                      <label for="stripe-card-cvc" class="stripe-input-lbl">CVC</label>
+                      <input type="password" id="stripe-card-cvc" name="card_cvc" autocomplete="cc-csc" class="stripe-input" value="421" required placeholder="123">
+                    </div>
+                  </div>
+                  <button type="submit" class="stripe-pay-btn">
+                    Pay Now (Sandbox Mode)
+                  </button>
+                </form>
+              </div>
+
+              <!-- Loading Screen -->
+              <div id="stripe-loading-screen" class="stripe-loading">
+                <div class="spinner"></div>
+                <p style="color:var(--text-muted); font-size: 0.85rem;">Authenticating mock payment with Stripe
+                  Sandbox...</p>
+              </div>
+
+              <!-- Success Screen -->
+              <div id="stripe-success-screen" class="stripe-success-state">
+                <div class="success-check">&#10003;</div>
+                <h3 style="font-family: var(--font-display); font-size: 1.1rem; color: var(--text-main);">Payment confirmed</h3>
+                <p style="color: var(--text-muted); font-size: 0.8rem; margin-bottom: 1rem;">Your Seeds have been added to your wallet balance.</p>
+                <p style="color: var(--text-muted); font-size: 0.75rem; margin-bottom: 1.5rem;">Returning to wallet automatically…</p>
+                <button onclick="closeStripeCheckout()" style="background: var(--accent-green); color: var(--bg-main); border: none; padding: 0.65rem 1.5rem; border-radius: 8px; font-weight: 700; font-size: 0.9rem; cursor: pointer; width: 100%;">← Back to Wallet Now</button>
+              </div>
+
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Console Footer -->
+  <footer class="console-footer">
+    <p>MyYardBasket (MVP) Barter App &copy; 2026. Async porch pickup. Double-entry ledger. Seeds token burn. Made for local communities.</p>
+  </footer>
+
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="firebase-config.js?v=2"></script>
+  <script src="app.js?v=10"></script>
+</body>
+
+</html>
